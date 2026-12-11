@@ -1,3 +1,63 @@
+SELECT d.clientid
+     , d.productid
+     , d.contractid
+FROM gral.factClientesDetalle d
+INNER JOIN gral.factClientes c ON c.idcorreo = d.idcorreo
+WHERE c.correo = 'mpwise@earthlink.net';
+
+
+SELECT p.productid, p.phone, COUNT(*) AS veces
+FROM gral.factPersonalInfo p
+INNER JOIN gral.factClientes c ON c.idcorreo = p.idcorreo
+WHERE c.correo = 'mpwise@earthlink.net'
+  AND p.deleteAt IS NULL
+GROUP BY p.productid, p.phone;
+
+
+
+WITH tel AS (
+    SELECT 1 AS productid, clientid FROM source.Phonefb WHERE deletedAt IS NULL AND phone IS NOT NULL AND LTRIM(RTRIM(phone)) <> ''
+    UNION ALL SELECT 2, clientid FROM source.Phonebb WHERE deletedAt IS NULL AND phone IS NOT NULL AND LTRIM(RTRIM(phone)) <> ''
+    UNION ALL SELECT 3, clientid FROM source.Phonefi WHERE deletedAt IS NULL AND phone IS NOT NULL AND LTRIM(RTRIM(phone)) <> ''
+    UNION ALL SELECT 4, clientid FROM source.Phonevc WHERE deletedAt IS NULL AND phone IS NOT NULL AND LTRIM(RTRIM(phone)) <> ''
+    UNION ALL SELECT 5, clientid FROM source.Phoneml WHERE deletedAt IS NULL AND phone IS NOT NULL AND LTRIM(RTRIM(phone)) <> ''
+), cli AS (
+    SELECT 1 AS productid, clientid, email FROM source.clientsfb
+    UNION ALL SELECT 2, clientid, email FROM source.clientsbb
+    UNION ALL SELECT 3, clientid, email FROM source.clientsfi
+    UNION ALL SELECT 4, clientid, email FROM source.clientsvc
+    UNION ALL SELECT 5, clientid, email FROM source.clientsml
+)
+SELECT t.productid
+     , SUM(CASE WHEN c.clientid IS NULL THEN 1 ELSE 0 END) AS cliente_no_esta_en_silver
+     , SUM(CASE WHEN c.clientid IS NOT NULL
+                 AND (c.email IS NULL OR TRIM(c.email) = '' OR c.email LIKE '%@noreply.%')
+                THEN 1 ELSE 0 END) AS sin_correo_real
+     , SUM(CASE WHEN c.clientid IS NOT NULL
+                 AND NOT (c.email IS NULL OR TRIM(c.email) = '' OR c.email LIKE '%@noreply.%')
+                THEN 1 ELSE 0 END) AS con_correo_real
+FROM tel t
+LEFT JOIN cli c ON c.productid = t.productid AND c.clientid = t.clientid
+WHERE NOT EXISTS (SELECT 1 FROM gral.factClientesDetalle fcd
+                  WHERE fcd.clientid = t.clientid * 10 + t.productid)
+GROUP BY t.productid
+ORDER BY t.productid;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 BEGIN TRAN;
 
 UPDATE g
